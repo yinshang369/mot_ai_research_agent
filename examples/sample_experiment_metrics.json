@@ -1,0 +1,14 @@
+{
+  "baseline": {
+    "MOTA": 67.2,
+    "IDF1": 70.5,
+    "HOTA": 58.6,
+    "ID_Switches": 412
+  },
+  "improved": {
+    "MOTA": 69.1,
+    "IDF1": 73.8,
+    "HOTA": 60.4,
+    "ID_Switches": 327
+  }
+}
