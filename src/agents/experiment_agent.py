@@ -1,7 +1,16 @@
-class ExperimentAgent:
+﻿class ExperimentAgent:
     """Analyzes MOT metrics and gives attribution suggestions."""
 
+    def __init__(self, mode: str = "mock", llm_client=None):
+        self.mode = mode
+        self.llm_client = llm_client
+
     def analyze(self, metrics: dict) -> str:
+        if self.mode == "llm":
+            return self._analyze_with_llm(metrics)
+        return self._analyze_mock(metrics)
+
+    def _analyze_mock(self, metrics: dict) -> str:
         baseline = metrics["baseline"]
         improved = metrics["improved"]
 
@@ -11,19 +20,29 @@ class ExperimentAgent:
             if key in improved
         }
 
-        lines = ["指标变化："]
+        lines = ["Metric deltas:"]
         for key, value in deltas.items():
-            direction = "提升" if value > 0 else "下降"
+            direction = "up" if value > 0 else "down"
             if key.lower() in {"ids", "id_switch", "id_switches"}:
-                direction = "下降" if value < 0 else "上升"
-            lines.append(f"- {key}: {baseline[key]} -> {improved[key]}，变化 {value}，表现为{direction}")
+                direction = "down" if value < 0 else "up"
+            lines.append(f"- {key}: {baseline[key]} -> {improved[key]}, delta {value}, interpreted as {direction}")
 
-        lines.append("\n归因分析：")
+        lines.append("\nAttribution hints:")
         if deltas.get("IDF1", 0) > 0 and deltas.get("ID_Switches", 0) < 0:
-            lines.append("- IDF1 提升且 ID Switch 降低，说明改进点更可能增强了身份保持能力和轨迹连续性。")
+            lines.append("- Better identity preservation and stronger re-association under occlusion.")
         if deltas.get("MOTA", 0) > 0:
-            lines.append("- MOTA 提升说明整体检测与跟踪错误有所减少，但仍需要结合 FP、FN 和 IDS 进一步拆解。")
+            lines.append("- Overall tracking errors were reduced; inspect FP/FN/IDS for deeper root cause.")
         if deltas.get("HOTA", 0) > 0:
-            lines.append("- HOTA 提升说明检测准确性与关联准确性之间的综合表现更稳定。")
+            lines.append("- Joint detection-association quality improved and is likely more stable.")
 
         return "\n".join(lines)
+
+    def _analyze_with_llm(self, metrics: dict) -> str:
+        if not self.llm_client:
+            raise RuntimeError("LLM mode selected but llm_client is not configured.")
+        return self.llm_client.generate(
+            system_prompt=(
+                "You are a MOT experiment analyst. Explain metric deltas and likely causes in concise bullets."
+            ),
+            user_prompt=f"Analyze these metrics and attribute likely improvements:\n{metrics}",
+        )

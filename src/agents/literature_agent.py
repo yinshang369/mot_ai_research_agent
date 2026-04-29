@@ -1,12 +1,21 @@
-class LiteratureAgent:
+﻿class LiteratureAgent:
     """Summarizes MOT papers and extracts reusable ideas."""
 
+    def __init__(self, mode: str = "mock", llm_client=None):
+        self.mode = mode
+        self.llm_client = llm_client
+
     def analyze(self, notes: str) -> str:
+        if self.mode == "llm":
+            return self._analyze_with_llm(notes)
+        return self._analyze_mock(notes)
+
+    def _analyze_mock(self, notes: str) -> str:
         keywords = {
-            "MOTR": "端到端多目标跟踪，将检测和关联统一到 Transformer query 建模中。",
-            "Deformable DETR": "通过可变形注意力降低 Transformer 检测模型的计算成本。",
-            "OC-SORT": "强调运动一致性和观测中心点，对遮挡和短时丢失更鲁棒。",
-            "TOPICTrack": "可作为训练和推理框架参考，用于理解 query 更新、轨迹管理和匹配逻辑。",
+            "MOTR": "End-to-end MOT using transformer queries for joint detection and association.",
+            "Deformable DETR": "Efficient attention design that reduces detection cost in transformer pipelines.",
+            "OC-SORT": "Motion-consistency focused tracking, robust to short occlusion and missed detections.",
+            "TOPICTrack": "Useful reference pipeline for query update, track lifecycle, and association logic.",
         }
 
         hits = []
@@ -15,6 +24,16 @@ class LiteratureAgent:
                 hits.append(f"- {key}: {value}")
 
         if not hits:
-            hits.append("- 当前笔记中未识别到明确方法名，可继续补充论文摘要或方法笔记。")
-
+            hits.append("- No known MOT method keyword was found in notes. Add paper summaries for better analysis.")
         return "\n".join(hits)
+
+    def _analyze_with_llm(self, notes: str) -> str:
+        if not self.llm_client:
+            raise RuntimeError("LLM mode selected but llm_client is not configured.")
+        return self.llm_client.generate(
+            system_prompt=(
+                "You are a MOT research assistant. Summarize methods, assumptions, and reusable ideas "
+                "in concise bullet points."
+            ),
+            user_prompt=f"Analyze the following paper notes:\n\n{notes}",
+        )

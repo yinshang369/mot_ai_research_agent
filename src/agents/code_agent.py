@@ -1,19 +1,39 @@
-class CodeAgent:
+﻿class CodeAgent:
     """Explains a typical MOT training and inference pipeline."""
 
+    def __init__(self, mode: str = "mock", llm_client=None):
+        self.mode = mode
+        self.llm_client = llm_client
+
     def explain_framework(self, framework_name: str) -> str:
-        return f"""当前框架：{framework_name}
+        if self.mode == "llm":
+            return self._explain_with_llm(framework_name)
+        return self._explain_mock(framework_name)
 
-训练阶段可以拆解为：
-1. 读取视频序列与标注，构造当前帧目标和历史轨迹信息；
-2. Backbone 提取图像特征；
-3. Transformer / Query 模块建模目标表示；
-4. Matching 模块将预测结果与 GT 进行匹配；
-5. 根据分类损失、框回归损失和关联损失进行联合优化。
+    def _explain_mock(self, framework_name: str) -> str:
+        return f"""Framework: {framework_name}
 
-推理阶段可以拆解为：
-1. 对当前帧进行目标预测；
-2. 根据 query 或轨迹状态继承历史信息；
-3. 使用置信度、IoU、运动一致性等信息完成关联；
-4. 更新轨迹状态，处理新生目标、遮挡目标和消失目标；
-5. 输出每一帧的 tracking results。"""
+Training flow:
+1. Load video frames and labels; build current-target and history context.
+2. Extract visual features with backbone.
+3. Use Transformer/Query modules for target representation.
+4. Match predictions with GT.
+5. Optimize with classification, box, and association losses.
+
+Inference flow:
+1. Predict targets for each frame.
+2. Reuse query or track state from history.
+3. Associate with confidence, IoU, and motion consistency.
+4. Update track lifecycle: born, active, occluded, removed.
+5. Output per-frame tracking results."""
+
+    def _explain_with_llm(self, framework_name: str) -> str:
+        if not self.llm_client:
+            raise RuntimeError("LLM mode selected but llm_client is not configured.")
+        return self.llm_client.generate(
+            system_prompt="You explain MOT code pipelines in a concise, engineering style.",
+            user_prompt=(
+                f"Explain the core training and inference flow of {framework_name}. "
+                "Focus on query updates, association, and track state management."
+            ),
+        )
